@@ -776,11 +776,13 @@ fn read_entries<R: Read + std::io::Seek>(
             continue;
         }
         if entry.size() > MAX_ENTRY_BYTES {
+            let name = entry
+                .name()
+                .map_err(|error| unreadable(path, error.to_string()))?;
             issues.push(
                 "entry_too_large",
                 format!(
-                    "entry \"{}\" exceeds the {MAX_ENTRY_BYTES} byte limit (declared size)",
-                    entry.name()
+                    "entry \"{name}\" exceeds the {MAX_ENTRY_BYTES} byte limit (declared size)"
                 ),
             );
         }
@@ -800,7 +802,10 @@ fn read_entries<R: Read + std::io::Seek>(
         let mut entry = zip
             .by_index(index)
             .map_err(|error| unreadable(path, error.to_string()))?;
-        let name = entry.name().to_owned();
+        let name = entry
+            .name()
+            .map_err(|error| unreadable(path, error.to_string()))?
+            .into_owned();
         if let Some(problem) = entry_path_issue(&name) {
             issues.push(&problem.code, problem.message);
             continue;
