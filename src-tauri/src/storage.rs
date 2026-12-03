@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use chrono::{SecondsFormat, Utc};
-use rusqlite::{params, Connection, OpenFlags, TransactionBehavior};
+use rusqlite::{backup::NO_PROGRESS, params, Connection, OpenFlags, TransactionBehavior};
 use uuid::Uuid;
 
 use crate::error::StorageError;
@@ -722,7 +722,7 @@ impl Storage {
         let safety_path = self
             .database_path
             .with_file_name(format!("{file_name}.{tag}-{stamp}.bak"));
-        self.connection.backup("main", &safety_path, None)?;
+        self.connection.backup("main", &safety_path, NO_PROGRESS)?;
         Ok(safety_path)
     }
 
@@ -872,7 +872,7 @@ impl Storage {
             .database_path
             .with_file_name(format!("{file_name}.pre-migration-v{target_version}.bak"));
         if !backup_path.exists() {
-            self.connection.backup("main", backup_path, None)?;
+            self.connection.backup("main", backup_path, NO_PROGRESS)?;
         }
         Ok(())
     }
