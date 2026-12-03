@@ -349,7 +349,7 @@ fn read_entries(path: &Path) -> BTreeMap<String, Vec<u8>> {
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_owned();
+        let name = entry.name().unwrap().into_owned();
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes).unwrap();
         entries.insert(name, bytes);
@@ -1838,4 +1838,40 @@ fn an_attachment_row_with_a_drive_relative_id_is_refused() {
     .unwrap_err();
     assert_eq!(error.kind(), "validation_failed");
     assert_eq!(dump(&target), before);
+}
+
+#[test]
+fn archive_written_by_zip_8_still_opens_and_imports() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/zip8_archive.zip");
+    let temp = tempfile::tempdir().unwrap();
+    let mut target = storage(temp.path(), "target");
+    let target_store = attachments(temp.path(), "target");
+
+    let preview = preview_archive_import(&target, fixture.to_str().unwrap()).unwrap();
+    assert!(preview.issues.is_empty(), "{preview:?}");
+    assert!(
+        preview.record_counts.get("contacts").copied().unwrap_or(0) > 0,
+        "fixture should carry contacts: {preview:?}"
+    );
+    assert!(
+        preview
+            .record_counts
+            .get("attachments")
+            .copied()
+            .unwrap_or(0)
+            > 0,
+        "fixture should carry attachments: {preview:?}"
+    );
+
+    let report = import_archive(&mut target, &target_store, fixture.to_str().unwrap()).unwrap();
+    assert_eq!(report.record_counts, preview.record_counts);
+    let imported_rows = dump(&target);
+    assert_eq!(
+        imported_rows["contacts"].len() as i64,
+        preview.record_counts["contacts"]
+    );
+    assert_eq!(
+        imported_rows["attachments"].len() as i64,
+        preview.record_counts["attachments"]
+    );
 }
